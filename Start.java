@@ -122,7 +122,7 @@ public class Start extends Activity {
         getSharedPreferences("armbat.screen", MODE_PRIVATE).edit().putBoolean("widescreen", true).commit();
         File apk = new File(base, "cars.apk");
         File flag = new File(base, "data.ready");
-        File layout = new File(base, "layout-wide4.ready");
+        File layout = new File(base, "layout-wide4-final.ready");
         if (!apk.exists() || !layout.exists()) {
             try (InputStream in = getAssets().open("game.bin")) { save(in, apk, false); }
             apk.setReadOnly();

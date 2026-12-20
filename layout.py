@@ -101,6 +101,11 @@ RULES = {
         378, 383, 391, 469, 575, 581, 644, 661, 676, 692, 697,
         707, 724, 735, 738, 748, 771, 773, 779, 790, 801), scale(.81)) | {450: task},
     'settings.swf': {242: scale(.80, 790)},
+    'social.swf': {
+        275: scale(.80),  # first-launch welcome, age and terms
+        # Preserve stage coordinates of controls parked outside the dialog.
+        274: lambda s, x, y: (1, 1, x / .80, y),
+    },
     'grandprix.swf': {
         411: task, 375: scale(.82), 390: scale(.82, -540),
         427: scale(.83), 461: scale(.83), 472: scale(.82),
@@ -142,6 +147,8 @@ def edit_movie(filename, data):
                 depth, = struct.unpack_from('<H', body, 1)
                 rule = rules.get(sprite)
                 if sprite == 75 and depth != 6:  # adjust the timer only
+                    rule = None
+                if sprite == 274 and depth not in (5, 19):
                     rule = None
                 if sprite in (411, 450):  # keep the car on the left at full size
                     if depth == 1:
