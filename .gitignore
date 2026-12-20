@@ -1,0 +1,13 @@
+/input/
+/tools-local/
+/dist/
+/signing/
+/tmp*/
+__pycache__/
+*.p12
+*.jks
+*.apk
+*.idsig
+*.zip
+*.log
+pass.txt
