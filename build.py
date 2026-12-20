@@ -106,8 +106,8 @@ def adapt_host():
             activity.set(a+"taskAffinity", APP+".guest")
     tree.write(manifest, encoding="utf-8", xml_declaration=True)
     meta = Path("host/apktool.yml")
-    replace_once(meta, "versionCode: 9", "versionCode: 1342302")
-    replace_once(meta, "versionName: 0.2.2", "versionName: 1.3.4d-wide2")
+    replace_once(meta, "versionCode: 9", "versionCode: 1342303")
+    replace_once(meta, "versionName: 0.2.2", "versionName: 1.3.4d-wide3")
     smali = Path("host/smali_classes2/dev/armbat")
     init = "invoke-super {p0}, Landroid/app/Application;->onCreate()V"
     replace_once(smali/"ArmbatApp.smali", init, init +
@@ -118,6 +118,9 @@ def adapt_host():
     replace_once(smali/"GuestService.smali",
                  "invoke-virtual {p1}, Landroid/net/wifi/WifiManager$MulticastLock;->acquire()V",
                  "nop")
+    created = "invoke-super {p0, p1}, Landroidx/activity/ComponentActivity;->onCreate(Landroid/os/Bundle;)V"
+    replace_once(smali/"GuestActivity.smali", created, created +
+                 "\n    invoke-static {p0}, Llocal/cars/fal/Start;->bindKeyboard(Landroid/app/Activity;)V")
     storage = smali/"GuestStorage.smali"
     replace_once(storage, "Landroid/os/Environment;->getExternalStorageDirectory()",
                  "Llocal/cars/fal/Start;->home()")

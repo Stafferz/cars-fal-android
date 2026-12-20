@@ -6,6 +6,11 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.system.Os;
 import android.view.Gravity;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.EditText;
 import android.view.WindowManager;
 import android.widget.TextView;
 import java.io.*;
@@ -25,6 +30,26 @@ public class Start extends Activity {
     }
 
     public static File home() { return base; }
+
+    // The old game toggles the IME while its GL surface still owns the
+    // input connection. Wait until Android serves the actual editor.
+    public static void bindKeyboard(Activity host) {
+        View decor = host.getWindow().getDecorView();
+        decor.getViewTreeObserver().addOnGlobalFocusChangeListener((oldView, view) -> {
+            if (!(view instanceof EditText) ||
+                    !view.getClass().getName().endsWith(".GLUtils.VirtualKeyboard")) return;
+            EditText field = (EditText) view;
+            field.setImeOptions(EditorInfo.IME_FLAG_NO_EXTRACT_UI
+                    | EditorInfo.IME_FLAG_NO_FULLSCREEN | EditorInfo.IME_ACTION_DONE);
+            field.postDelayed(() -> {
+                if (!field.isAttachedToWindow() || !field.hasFocus()) return;
+                InputMethodManager manager = host.getSystemService(InputMethodManager.class);
+                manager.restartInput(field);
+                manager.showSoftInput(field, InputMethodManager.SHOW_IMPLICIT);
+                host.getWindow().getInsetsController().show(WindowInsets.Type.ime());
+            }, 180);
+        });
+    }
 
     public static void cleanLogs() {
         for (String folder : new String[]{"armbat/logs", "logs"}) {
