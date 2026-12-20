@@ -12,6 +12,8 @@ import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 
+import layout
+
 HERE = Path(__file__).resolve().parent
 GAME = "com.gameloft.android.ANMP.GloftCAHM"
 APP = "local.cars.fal20"
@@ -19,6 +21,7 @@ APK = "Cars-Fast-as-Lightning-1.3.4d-Android.apk"
 CACHE = "Cars-Fast-as-Lightning-1.3.4d-OBB.zip"
 EXTRA = "1.3.4d Offline Skip.zip"
 OUTPUT = "Cars-1.3.4d-Android16-ARM64.apk"
+UPDATED = ("files/swfs.bar", "files/Buildings_night.bar", "files/Roads_night.bar")
 INPUTS = {
     APK: "246cadd28794cb4dffb891da0daa7f7c2de51c49988e24ff4993a6005c3c255d",
     CACHE: "82f1d868fa32ea4e8b9a9ff9fc7527cb574c781e9518c5abd96d86dec92260dc",
@@ -106,8 +109,8 @@ def adapt_host():
             activity.set(a+"taskAffinity", APP+".guest")
     tree.write(manifest, encoding="utf-8", xml_declaration=True)
     meta = Path("host/apktool.yml")
-    replace_once(meta, "versionCode: 9", "versionCode: 1342303")
-    replace_once(meta, "versionName: 0.2.2", "versionName: 1.3.4d-wide3")
+    replace_once(meta, "versionCode: 9", "versionCode: 1342304")
+    replace_once(meta, "versionName: 0.2.2", "versionName: 1.3.4d-wide4")
     smali = Path("host/smali_classes2/dev/armbat")
     init = "invoke-super {p0}, Landroid/app/Application;->onCreate()V"
     replace_once(smali/"ArmbatApp.smali", init, init +
@@ -146,6 +149,7 @@ def prepare_game(folder):
                 if data.count(b"GL_EXT_texture_storage") != 1:
                     raise ValueError("Unsupported libCars.so")
                 data = data.replace(b"GL_EXT_texture_storage", b"GL_OFF_texture_storage")
+                data = layout.marker_paths(data)
             dst.writestr(entry, data)
     Path("cache").mkdir()
     # The archive named OBB.zip in this distribution is actually RAR5.
@@ -153,6 +157,7 @@ def prepare_game(folder):
     with zipfile.ZipFile(folder/EXTRA) as extra:
         extra.extractall("cache/" + GAME)
     data = Path("cache") / GAME
+    layout.patch(data / "files")
     files = sorted(p for p in data.rglob("*") if p.is_file())
     if len(files) != 109 or not (data/"files/prefs/gl_ver").read_bytes().startswith(b"13423"):
         raise ValueError("Incomplete cache")
@@ -161,6 +166,11 @@ def prepare_game(folder):
     files = [p for p in files if p.name not in excluded]
     if len(files) != 104:
         raise ValueError("Unexpected cache contents")
+    # Keep the migration small on existing installs without duplicating assets.
+    updates = [data/name for name in UPDATED]
+    files = updates + [p for p in files if p not in updates]
+    if len(files) != 104 or sum(p.stat().st_size for p in files) != 893606509:
+        raise ValueError("Unexpected update archive or cache size")
     with zipfile.ZipFile("cache.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=2) as z:
         for path in files:
             z.write(path, path.relative_to(data).as_posix())

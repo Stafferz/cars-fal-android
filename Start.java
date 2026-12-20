@@ -19,6 +19,10 @@ import java.util.zip.ZipInputStream;
 
 public class Start extends Activity {
     private static final String GAME = "com.gameloft.android.ANMP.GloftCAHM";
+    // Keep in sync with the first entries of cache.bin in build.py.
+    private static final String[] UPDATED = {
+        "files/swfs.bar", "files/Buildings_night.bar", "files/Roads_night.bar"
+    };
     private static File base;
     private TextView title;
     private long last = -1, bytes;
@@ -104,7 +108,7 @@ public class Start extends Activity {
                 out.write(buf, 0, n);
                 if (!report) continue;
                 bytes += n;
-                long percent = Math.min(100, bytes * 100 / 893700000);
+                long percent = Math.min(100, bytes * 100 / 893606509);
                 if (percent != last) {
                     last = percent;
                     status("Тачки   •   Установка игры     " + percent + " %");
@@ -118,7 +122,8 @@ public class Start extends Activity {
         getSharedPreferences("armbat.screen", MODE_PRIVATE).edit().putBoolean("widescreen", true).commit();
         File apk = new File(base, "cars.apk");
         File flag = new File(base, "data.ready");
-        if (!apk.exists()) {
+        File layout = new File(base, "layout-wide4.ready");
+        if (!apk.exists() || !layout.exists()) {
             try (InputStream in = getAssets().open("game.bin")) { save(in, apk, false); }
             apk.setReadOnly();
         }
@@ -128,23 +133,34 @@ public class Start extends Activity {
         // Internal storage is case-sensitive. Native and Java paths must agree.
         File alias = new File(sd, "Android");
         if (!alias.exists()) Os.symlink("android", alias.getAbsolutePath());
-        if (flag.exists() && new File(dir, "files/glitch.bar").isFile()) return;
+        boolean installed = flag.exists() && new File(dir, "files/glitch.bar").isFile();
+        for (String name : UPDATED) installed &= new File(dir, name).isFile();
+        if (installed && layout.exists()) return;
+        if (installed) status("Тачки  •  Обновление ресурсов");
 
+        // Updating an installed game only reads the three affected archives.
+        // Never replace a save or preferences, even after an interrupted setup.
+        int expected = installed ? UPDATED.length : 104;
         try (ZipInputStream in = new ZipInputStream(
                 new BufferedInputStream(getAssets().open("cache.bin"), 131072))) {
             ZipEntry entry;
             int count = 0;
-            while ((entry = in.getNextEntry()) != null) {
+            while (count < expected && (entry = in.getNextEntry()) != null) {
+                boolean changed = count < UPDATED.length;
+                if (changed && !entry.getName().equals(UPDATED[count]))
+                    throw new IOException("Повреждён пакет обновления");
                 File file = new File(dir, entry.getName());
                 if (!file.getCanonicalPath().startsWith(dir.getCanonicalPath() + "/"))
                     throw new IOException("Недопустимый путь");
-                if (!file.exists()) save(in, file, true);
+                if (changed || !file.exists()) save(in, file, !installed);
                 else bytes += file.length();
                 in.closeEntry();
                 count++;
             }
-            if (count != 104) throw new IOException("Файлов " + count);
+            if (count != expected || (!installed && in.getNextEntry() != null))
+                throw new IOException("Ошибка состава кэша");
             flag.createNewFile();
+            layout.createNewFile();
             status("Тачки  •  Запуск");
         }
     }
